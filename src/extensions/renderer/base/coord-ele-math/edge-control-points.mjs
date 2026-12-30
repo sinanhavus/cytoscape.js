@@ -5,6 +5,7 @@ import Map from '../../../../map.mjs';
 import {getRoundCorner} from "../../../../round.mjs";
 import {endsWith} from "../../../../util/index.mjs";
 import { getArrowScale } from '../../../../style/arrow-scale.mjs';
+import nodeFcnCaller from '../../../../node-fcn-caller.mjs';
 
 const AVOID_IMPOSSIBLE_BEZIER_CONSTANT = 0.01;
 const AVOID_IMPOSSIBLE_BEZIER_CONSTANT_L = Math.sqrt(2 * AVOID_IMPOSSIBLE_BEZIER_CONSTANT);
@@ -498,7 +499,8 @@ BRp.tryToCorrectInvalidPoints = function( edge, pairInfo ){
 
   // can only correct beziers for now...
   if( rs.edgeType === 'bezier' ){
-    const { srcPos, tgtPos, srcW, srcH, tgtW, tgtH, srcShape, tgtShape, srcCornerRadius, tgtCornerRadius, srcRs, tgtRs } = pairInfo;
+    const { srcPos, tgtPos, srcW, srcH, tgtW, tgtH, srcShape, tgtShape, srcCornerRadius, tgtCornerRadius, srcRs, tgtRs, srcNode, tgtNode } = pairInfo;
+    const r = this;
 
     let badStart = !is.number( rs.startX ) || !is.number( rs.startY );
     let badAStart = !is.number( rs.arrowStartX ) || !is.number( rs.arrowStartY );
@@ -538,15 +540,17 @@ BRp.tryToCorrectInvalidPoints = function( edge, pairInfo ){
         y: rs.ctrlpts[1] + cpM.y * 2 * radius
       };
 
-      let srcCtrlPtIntn = srcShape.intersectLine(
-        srcPos.x,
-        srcPos.y,
-        srcW,
-        srcH,
-        cpProj.x,
-        cpProj.y,
-        0, srcCornerRadius, srcRs
-      );
+      let srcCtrlPtIntn = nodeFcnCaller.intersectLine( srcNode, cpProj.x, cpProj.y, r, function(){
+        return srcShape.intersectLine(
+          srcPos.x,
+          srcPos.y,
+          srcW,
+          srcH,
+          cpProj.x,
+          cpProj.y,
+          0, srcCornerRadius, srcRs
+        );
+      } );
 
       if( closeStartACp ){
         rs.ctrlpts[0] = rs.ctrlpts[0] + cpM.x * (minCpASrcDist - startACpDist);
@@ -581,15 +585,17 @@ BRp.tryToCorrectInvalidPoints = function( edge, pairInfo ){
         y: rs.ctrlpts[1] + cpM.y * 2 * radius
       };
 
-      let tgtCtrlPtIntn = tgtShape.intersectLine(
-        tgtPos.x,
-        tgtPos.y,
-        tgtW,
-        tgtH,
-        cpProj.x,
-        cpProj.y,
-        0, tgtCornerRadius, tgtRs
-      );
+      let tgtCtrlPtIntn = nodeFcnCaller.intersectLine( tgtNode, cpProj.x, cpProj.y, r, function(){
+        return tgtShape.intersectLine(
+          tgtPos.x,
+          tgtPos.y,
+          tgtW,
+          tgtH,
+          cpProj.x,
+          cpProj.y,
+          0, tgtCornerRadius, tgtRs
+        );
+      } );
 
       if( closeEndACp ){
         rs.ctrlpts[0] = rs.ctrlpts[0] + cpM.x * (minCpATgtDist - endACpDist);
@@ -829,6 +835,9 @@ BRp.findEdgeControlPoints = function( edges ){
     let tgtW = pairInfo.tgtW = tgt.outerWidth();
     let tgtH = pairInfo.tgtH = tgt.outerHeight();
 
+    pairInfo.srcNode = src;
+    pairInfo.tgtNode = tgt;
+
     let srcShape = pairInfo.srcShape = r.nodeShapes[ this.getNodeShape( src ) ];
     let tgtShape = pairInfo.tgtShape = r.nodeShapes[ this.getNodeShape( tgt ) ];
 
@@ -862,22 +871,26 @@ BRp.findEdgeControlPoints = function( edges ){
         pairInfo.calculatedIntersection = true;
 
         // pt outside src shape to calc distance/displacement from src to tgt
-        let srcOutside = srcShape.intersectLine(
-          srcPos.x, srcPos.y,
-          srcW, srcH,
-          tgtPos.x, tgtPos.y,
-          0, srcCornerRadius, srcRs
-        );
+        let srcOutside = nodeFcnCaller.intersectLine( src, tgtPos.x, tgtPos.y, r, function(){
+          return srcShape.intersectLine(
+            srcPos.x, srcPos.y,
+            srcW, srcH,
+            tgtPos.x, tgtPos.y,
+            0, srcCornerRadius, srcRs
+          );
+        } );
 
         let srcIntn = pairInfo.srcIntn = srcOutside;
 
         // pt outside tgt shape to calc distance/displacement from src to tgt
-        let tgtOutside = tgtShape.intersectLine(
-          tgtPos.x, tgtPos.y,
-          tgtW, tgtH,
-          srcPos.x, srcPos.y,
-          0, tgtCornerRadius, tgtRs
-        );
+        let tgtOutside = nodeFcnCaller.intersectLine( tgt, srcPos.x, srcPos.y, r, function(){
+          return tgtShape.intersectLine(
+            tgtPos.x, tgtPos.y,
+            tgtW, tgtH,
+            srcPos.x, srcPos.y,
+            0, tgtCornerRadius, tgtRs
+          );
+        } );
 
         let tgtIntn = pairInfo.tgtIntn = tgtOutside;
 
@@ -929,8 +942,12 @@ BRp.findEdgeControlPoints = function( edges ){
         // if node shapes overlap, then no ctrl pts to draw
         pairInfo.nodesOverlap = (
           !is.number(l)
-          || tgtShape.checkPoint( srcOutside[0], srcOutside[1], 0, tgtW, tgtH, tgtPos.x, tgtPos.y, tgtCornerRadius, tgtRs )
-          || srcShape.checkPoint( tgtOutside[0], tgtOutside[1], 0, srcW, srcH, srcPos.x, srcPos.y, srcCornerRadius, srcRs )
+          || nodeFcnCaller.checkPoint( srcOutside[0], srcOutside[1], tgt, 0, r, function(){
+            return tgtShape.checkPoint( srcOutside[0], srcOutside[1], 0, tgtW, tgtH, tgtPos.x, tgtPos.y, tgtCornerRadius, tgtRs );
+          } )
+          || nodeFcnCaller.checkPoint( tgtOutside[0], tgtOutside[1], src, 0, r, function(){
+            return srcShape.checkPoint( tgtOutside[0], tgtOutside[1], 0, srcW, srcH, srcPos.x, srcPos.y, srcCornerRadius, srcRs );
+          } )
         );
 
         pairInfo.vectorNormInverse = vectorNormInverse;
@@ -954,6 +971,8 @@ BRp.findEdgeControlPoints = function( edges ){
           tgtIntn: srcIntn,
           srcShape: tgtShape,
           tgtShape: srcShape,
+          srcNode: tgt,
+          tgtNode: src,
           posPts: {
             x1: posPts.x2, y1: posPts.y2,
             x2: posPts.x1, y2: posPts.y1

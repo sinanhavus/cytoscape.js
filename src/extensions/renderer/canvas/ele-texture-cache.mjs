@@ -3,6 +3,7 @@ import { trueify, falsify, removeFromArray, clearArray, MAX_INT, assign, default
 import Heap from '../../../heap.mjs';
 import defs from './texture-cache-defs.mjs';
 import ElementTextureCacheLookup from './ele-texture-cache-lookup.mjs';
+import nodeFcnCaller from '../../../node-fcn-caller.mjs';
 
 const minTxrH = 25; // the size of the texture cache for small height eles (special case)
 const txrStepH = 50; // the min size of the regular cache, and the size it increases with each step up
@@ -38,7 +39,8 @@ const initDefaults = defaults({
   getRotationOffset: null,
   isVisible: trueify,
   allowEdgeTxrCaching: true,
-  allowParentTxrCaching: true
+  allowParentTxrCaching: true,
+  allowSbgnNodeTxrCaching: true
 });
 
 const ElementTextureCache = function( renderer, initOptions ){
@@ -109,6 +111,7 @@ ETCp.getElement = function( ele, bb, pxRatio, lvl, reason ){
   if(
     ( !self.allowEdgeTxrCaching && ele.isEdge() )
     || ( !self.allowParentTxrCaching && ele.isParent() )
+    || ( !self.allowSbgnNodeTxrCaching && ele.isNode() && nodeFcnCaller.isSbgnShape( r, ele ) )
   ){
     return null;
   }

@@ -1,7 +1,11 @@
 import * as math from '../../../math.mjs';
 import * as round from "../../../round.mjs";
+import sbgn from '../../../sbgn.mjs';
 
 var BRp = {};
+
+// registry shared by all renderers so that sbgnviz can register/extend shapes (exposed as `cytoscape.baseNodeShapes`)
+BRp.nodeShapes = {};
 
 BRp.generatePolygon = function( name, points ){
   return ( this.nodeShapes[ name ] = {
@@ -166,7 +170,7 @@ BRp.generateRoundRectangle = function(){
       x, y, padding, width, height, centerX, centerY, cornerRadius ){
       let halfWidth = width / 2;
       let halfHeight = height / 2;
-      cornerRadius = cornerRadius === 'auto' ? math.getRoundRectangleRadius( width, height ) : cornerRadius;
+      cornerRadius = ( cornerRadius === undefined || cornerRadius === 'auto' ) ? math.getRoundRectangleRadius( width, height ) : cornerRadius;
       cornerRadius = Math.min(halfWidth, halfHeight, cornerRadius);
       var diam = cornerRadius * 2;
 
@@ -242,7 +246,7 @@ BRp.generateCutRectangle = function(){
     },
 
     generateCutTrianglePts: function( width, height, centerX, centerY, cornerRadius ){
-      var cl = cornerRadius === 'auto' ? this.cornerLength : cornerRadius;
+      var cl = ( cornerRadius === undefined || cornerRadius === 'auto' ) ? this.cornerLength : cornerRadius;
       var hh = height / 2;
       var hw = width / 2;
       var xBegin = centerX - hw;
@@ -270,7 +274,7 @@ BRp.generateCutRectangle = function(){
     },
 
     checkPoint: function( x, y, padding, width, height, centerX, centerY, cornerRadius ){
-      const cl = cornerRadius === 'auto' ? this.cornerLength : cornerRadius;
+      const cl = ( cornerRadius === undefined || cornerRadius === 'auto' ) ? this.cornerLength : cornerRadius;
       // Check hBox
       if( math.pointInsidePolygon( x, y, this.points,
         centerX, centerY, width, height - 2 * cl, [0, -1], padding ) ){
@@ -477,7 +481,7 @@ BRp.generateBottomRoundrectangle = function(){
     checkPoint: function(
       x, y, padding, width, height, centerX, centerY, cornerRadius ){
 
-      cornerRadius = cornerRadius === 'auto' ? math.getRoundRectangleRadius( width, height ) : cornerRadius;
+      cornerRadius = ( cornerRadius === undefined || cornerRadius === 'auto' ) ? math.getRoundRectangleRadius( width, height ) : cornerRadius;
       var diam = 2 * cornerRadius;
 
       // Check hBox
@@ -532,7 +536,7 @@ BRp.generateBottomRoundrectangle = function(){
 
 
 BRp.registerNodeShapes = function(){
-  var nodeShapes = this.nodeShapes = {};
+  var nodeShapes = this.nodeShapes = BRp.nodeShapes;
   var renderer = this;
 
   this.generateEllipse();
@@ -658,6 +662,8 @@ BRp.registerNodeShapes = function(){
     // create and cache new shape
     return renderer.generatePolygon( name, points );
   };
+
+  sbgn.registerSbgnNodeShapes();
 
 };
 

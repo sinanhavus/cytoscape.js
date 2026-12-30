@@ -24,6 +24,7 @@ import drawingRedrawWebGL from './webgl/drawing-redraw-webgl.mjs';
 import drawingShapes from './drawing-shapes.mjs';
 import exportImage from './export-image.mjs';
 import nodeShapes from './node-shapes.mjs';
+import sbgn from '../../../sbgn.mjs';
 
 var CR = CanvasRenderer;
 var CRp = CanvasRenderer.prototype;
@@ -217,7 +218,8 @@ function CanvasRenderer( options ){
     getRotationPoint: getElementRotationPoint,
     getRotationOffset: getElementRotationOffset,
     allowEdgeTxrCaching: false,
-    allowParentTxrCaching: false
+    allowParentTxrCaching: false,
+    allowSbgnNodeTxrCaching: false
   } );
 
   let lblTxrCache = r.data.lblTxrCache = new ElementTextureCache( r, {
@@ -335,6 +337,9 @@ CRp.path2dEnabled = function( on ){
 };
 
 CRp.usePaths = function(){
+  // sbgn shapes can not be drawn/cached as Path2D, so disable path usage if there are any
+  if( Object.keys( sbgn.sbgnShapes ).length > 0 ){ return false; }
+
   return pathsImpld && this.pathsEnabled;
 };
 

@@ -2,6 +2,7 @@ import * as math from '../../../../math.mjs';
 import * as is from '../../../../is.mjs';
 import {endsWith} from "../../../../util/index.mjs";
 import { labelHalign, labelValign } from '../../../../style/align.mjs';
+import nodeFcnCaller from '../../../../node-fcn-caller.mjs';
 
 let BRp = {};
 
@@ -42,12 +43,15 @@ BRp.manualEndptToPx = function( node, prop ){
       npos.y + Math.sin( angle ) * l
     ];
 
-    return r.nodeShapes[ this.getNodeShape( node ) ].intersectLine(
-      npos.x, npos.y,
-      w, h,
-      p[0], p[1],
-      0, node.pstyle('corner-radius').value === 'auto' ? 'auto' : node.pstyle('corner-radius').pfValue, rs
-    );
+    return nodeFcnCaller.intersectLine( node, p[0], p[1], r, function(){
+      let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+      return shape.intersectLine(
+        npos.x, npos.y,
+        w, h,
+        p[0], p[1],
+        0, node.pstyle('corner-radius').value === 'auto' ? 'auto' : node.pstyle('corner-radius').pfValue, rs
+      );
+    } );
   }
 };
 
@@ -136,15 +140,18 @@ BRp.findEndpoints = function( edge ){
       p1_i = [ srcPos.x, srcPos.y ];
     }
 
-    intersect = r.nodeShapes[ this.getNodeShape( target ) ].intersectLine(
-      tgtPos.x,
-      tgtPos.y,
-      target.outerWidth(),
-      target.outerHeight(),
-      p1_i[0],
-      p1_i[1],
-      0, tgtCornerRadius, tgtRs
-    );
+    intersect = nodeFcnCaller.intersectLine( target, p1_i[0], p1_i[1], r, function(){
+      let shape = r.nodeShapes[ r.getNodeShape( target ) ];
+      return shape.intersectLine(
+        tgtPos.x,
+        tgtPos.y,
+        target.outerWidth(),
+        target.outerHeight(),
+        p1_i[0],
+        p1_i[1],
+        0, tgtCornerRadius, tgtRs
+      );
+    } );
 
     if( tgtManEndptVal === 'outside-to-node-or-label' || tgtManEndptVal === 'outside-to-line-or-label' ){
       let trs = target._private.rscratch;
@@ -230,15 +237,18 @@ BRp.findEndpoints = function( edge ){
       p2_i = [ tgtPos.x, tgtPos.y ];
     }
 
-    intersect = r.nodeShapes[ this.getNodeShape( source ) ].intersectLine(
-      srcPos.x,
-      srcPos.y,
-      source.outerWidth(),
-      source.outerHeight(),
-      p2_i[0],
-      p2_i[1],
-      0, srcCornerRadius, srcRs
-    );
+    intersect = nodeFcnCaller.intersectLine( source, p2_i[0], p2_i[1], r, function(){
+      let shape = r.nodeShapes[ r.getNodeShape( source ) ];
+      return shape.intersectLine(
+        srcPos.x,
+        srcPos.y,
+        source.outerWidth(),
+        source.outerHeight(),
+        p2_i[0],
+        p2_i[1],
+        0, srcCornerRadius, srcRs
+      );
+    } );
 
     if( srcManEndptVal === 'outside-to-node-or-label' || srcManEndptVal === 'outside-to-line-or-label' ){
       let srs = source._private.rscratch;

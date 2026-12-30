@@ -1,4 +1,5 @@
 import * as util from '../../../util/index.mjs';
+import nodeFcnCaller from '../../../node-fcn-caller.mjs';
 
 var CRp = {};
 
@@ -143,6 +144,8 @@ CRp.drawInscribedImage = function( context, img, node, index, nodeOpacity ){
     isSmoothingSwitched = true;
   }
 
+  var isSbgnShape = nodeFcnCaller.isSbgnShape( r, node );
+
   if( repeat === 'no-repeat' ){
 
     if( shouldClip ){
@@ -151,17 +154,35 @@ CRp.drawInscribedImage = function( context, img, node, index, nodeOpacity ){
       if( rs.pathCache ){
         context.clip( rs.pathCache );
       } else {
-        r.nodeShapes[ r.getNodeShape( node ) ].draw(
-          context,
-          nodeX, nodeY,
-          nodeTW, nodeTH,
-          cornerRadius, rs );
+        // sbgn shapes draw the image themselves (they need the image info)
+        var imgObj = isSbgnShape ? {
+          img: img,
+          imgW: imgW,
+          imgH: imgH,
+          x: x,
+          y: y,
+          w: w,
+          h: h
+        } : null;
 
-        context.clip();
+        nodeFcnCaller.draw( context, node, imgObj, r, function(){
+          let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+          shape.draw(
+            context,
+            nodeX, nodeY,
+            nodeTW, nodeTH,
+            cornerRadius, rs );
+        } );
+
+        if( !isSbgnShape ){
+          context.clip();
+        }
       }
     }
 
-    r.safeDrawImage( context, img, 0, 0, imgW, imgH, x, y, w, h );
+    if( !isSbgnShape ){
+      r.safeDrawImage( context, img, 0, 0, imgW, imgH, x, y, w, h );
+    }
 
     if( shouldClip ){
       context.restore();
@@ -170,10 +191,13 @@ CRp.drawInscribedImage = function( context, img, node, index, nodeOpacity ){
     var pattern = context.createPattern( img, repeat );
     context.fillStyle = pattern;
 
-    r.nodeShapes[ r.getNodeShape( node ) ].draw(
+    nodeFcnCaller.draw( context, node, null, r, function(){
+      let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+      shape.draw(
         context,
         nodeX, nodeY,
-        nodeTW, nodeTH, cornerRadius, rs);
+        nodeTW, nodeTH, cornerRadius, rs );
+    } );
 
     context.translate( x, y );
     context.fill();

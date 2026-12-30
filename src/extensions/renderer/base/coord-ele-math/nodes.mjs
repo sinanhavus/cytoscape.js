@@ -1,6 +1,7 @@
 var BRp = {};
 
 import { warn } from '../../../../util/index.mjs';
+import sbgn from '../../../../sbgn.mjs';
 
 const TOO_SMALL_CUT_RECT = 28;
 
@@ -20,7 +21,8 @@ BRp.getNodeShape = function( node ){
     return 'rectangle';
   }
 
-  if( node.isParent() ){
+  // sbgn shapes
+  if( node.isParent() && !sbgn.sbgnShapes[ shape ] ){
     if( shape === 'rectangle'
     || shape === 'roundrectangle'
     || shape === 'round-rectangle'

@@ -14,6 +14,15 @@ let corefn = ({
     options.bg = options.bg || '#fff';
 
     return renderer.jpg( options );
+  },
+
+  // requires canvas2svg
+  svg: function( options ){
+    let renderer = this._private.renderer;
+    options = options || {};
+    options.svg = true;
+
+    return renderer.svg( options );
   }
 
 });

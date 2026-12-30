@@ -33,7 +33,7 @@ CRp.drawRoundRectanglePath = function(
 
   var halfWidth = width / 2;
   var halfHeight = height / 2;
-  var cornerRadius = radius === 'auto' ? math.getRoundRectangleRadius( width, height ) : Math.min(radius, halfHeight, halfWidth);
+  var cornerRadius = ( radius === undefined || radius === 'auto' ) ? math.getRoundRectangleRadius( width, height ) : Math.min(radius, halfHeight, halfWidth);
 
   if( context.beginPath ){ context.beginPath(); }
 
@@ -59,7 +59,7 @@ CRp.drawBottomRoundRectanglePath = function(
 
   var halfWidth = width / 2;
   var halfHeight = height / 2;
-  var cornerRadius = radius === 'auto' ? math.getRoundRectangleRadius( width, height ) : radius;
+  var cornerRadius = ( radius === undefined || radius === 'auto' ) ? math.getRoundRectangleRadius( width, height ) : radius;
 
   if( context.beginPath ){ context.beginPath(); }
 
@@ -82,7 +82,7 @@ CRp.drawCutRectanglePath = function(
 
     var halfWidth = width / 2;
     var halfHeight = height / 2;
-    var cornerLength = corners === 'auto' ? math.getCutRectangleCornerLength() : corners;
+    var cornerLength = ( corners === undefined || corners === 'auto' ) ? math.getCutRectangleCornerLength() : corners;
 
     if( context.beginPath ){ context.beginPath(); }
 

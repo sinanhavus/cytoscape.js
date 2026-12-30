@@ -2,6 +2,8 @@ import * as is from '../../is.mjs';
 import { assignBoundingBox, expandBoundingBoxSides,  clearBoundingBox, expandBoundingBox, makeBoundingBox, copyBoundingBox, shiftBoundingBox, updateBoundingBox, getRotatedLabelBox as getRotatedLabelBoxGeometry } from '../../math.mjs';
 import {defaults, endsWith, getPrefixedProperty, hashIntsArray, memoize} from '../../util/index.mjs';
 import { labelHalign, labelValign } from '../../style/align.mjs';
+import baseNodeShapesImpl from '../../extensions/renderer/base/node-shapes.mjs';
+import sbgn from '../../sbgn.mjs';
 
 let fn, elesfn;
 
@@ -478,6 +480,57 @@ let updateBoundsFromLabel = function( bounds, ele, prefix ){
   return bounds;
 };
 
+// Extends the node extrema [ex1, ey1, ex2, ey2] with sbgn specific parts (state variables /
+// units of information, multimer and active node paddings). Does nothing for non-sbgn nodes.
+let getSbgnNodeExtrema = function( ele, ex1, ey1, ex2, ey2 ){
+  let stateAndInfos = ele._private.data.statesandinfos;
+  let isMultimer = sbgn.isMultimer( ele );
+  let isActive = sbgn.isActive( ele );
+
+  if( !( stateAndInfos && stateAndInfos.length > 0 ) && !isMultimer && !isActive ){
+    return [ ex1, ey1, ex2, ey2 ];
+  }
+
+  let shape = ele.pstyle( 'shape' ).value;
+  let shapeImpl = baseNodeShapesImpl.nodeShapes[ shape ] || {};
+
+  if( isMultimer && shapeImpl.multimerPadding ){
+    ex2 += shapeImpl.multimerPadding;
+    ey2 += shapeImpl.multimerPadding;
+  }
+
+  if( isActive && shapeImpl.activePadding ){
+    ex1 -= shapeImpl.activePadding;
+    ey1 -= shapeImpl.activePadding;
+    ex2 += shapeImpl.activePadding;
+    ey2 += shapeImpl.activePadding;
+  }
+
+  let sbgnviz = ele.cy().scratch( '_sbgnviz' );
+  let StateVariable = sbgnviz && sbgnviz.sbgnvizParams && sbgnviz.sbgnvizParams.classes && sbgnviz.sbgnvizParams.classes.StateVariable;
+
+  if( stateAndInfos && StateVariable ){
+    let bw = ele.pstyle( 'border-width' ).pfValue;
+
+    for( let i = 0; i < stateAndInfos.length; i++ ){
+      let state = stateAndInfos[ i ];
+
+      if( !state.isDisplayed ){ continue; }
+
+      let coords = StateVariable.getAbsoluteCoord( state, ele.cy() );
+      let halfStateW = state.bbox.w / 2 + bw;
+      let halfStateH = state.bbox.h / 2 + bw;
+
+      ex1 = Math.min( ex1, coords.x - halfStateW );
+      ex2 = Math.max( ex2, coords.x + halfStateW );
+      ey1 = Math.min( ey1, coords.y - halfStateH );
+      ey2 = Math.max( ey2, coords.y + halfStateH );
+    }
+  }
+
+  return [ ex1, ey1, ex2, ey2 ];
+};
+
 let updateBoundsFromOutline = function (bounds, ele) {
   if (ele.cy().headless()) { return; }
   
@@ -604,6 +657,10 @@ let boundingBoxImpl = function( ele, options ){
       ex2 = x + halfW;
       ey1 = y - halfH;
       ey2 = y + halfH;
+
+      if( styleEnabled ){
+        [ ex1, ey1, ex2, ey2 ] = getSbgnNodeExtrema( ele, ex1, ey1, ex2, ey2 );
+      }
 
       updateBounds( bounds, ex1, ey1, ex2, ey2 );
 

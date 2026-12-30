@@ -1,6 +1,7 @@
 /* global Path2D */
 
 import * as is from '../../../is.mjs';
+import nodeFcnCaller from '../../../node-fcn-caller.mjs';
 import {expandPolygon, joinLines} from '../../../math.mjs';
 import * as util from '../../../util/index.mjs';
 import * as round from "../../../round.mjs";
@@ -70,6 +71,10 @@ CRp.drawNode = function( context, node, shiftToOriginWithBb, drawLabel = true, s
 
   //
   // setup styles
+
+  // when exporting as svg (canvas2svg) the border has to be drawn right after the shape
+  // so that the current path is still the node shape
+  let borderBeforeImages = !!context.isSvgContext;
 
   let darkness = node.pstyle('background-blacken').value;
   let borderWidth = node.pstyle('border-width').pfValue;
@@ -157,12 +162,15 @@ CRp.drawNode = function( context, node, shiftToOriginWithBb, drawLabel = true, s
         };
       }
 
-      r.nodeShapes[ r.getNodeShape( node ) ].draw(
-        ( path || context ),
-        npos.x,
-        npos.y,
-        nodeWidth,
-        nodeHeight, cornerRadius, rs );
+      nodeFcnCaller.draw( ( path || context ), node, null, r, function(){
+        let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+        shape.draw(
+          ( path || context ),
+          npos.x,
+          npos.y,
+          nodeWidth,
+          nodeHeight, cornerRadius, rs );
+      } );
     }
 
     if( usePaths ){
@@ -205,12 +213,15 @@ CRp.drawNode = function( context, node, shiftToOriginWithBb, drawLabel = true, s
       if( redrawShape ){
 
         if( !usePaths ){
-          r.nodeShapes[ r.getNodeShape( node ) ].draw(
+          nodeFcnCaller.draw( context, node, null, r, function(){
+            let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+            shape.draw(
               context,
               pos.x,
               pos.y,
               nodeWidth,
               nodeHeight, cornerRadius, rs );
+          } );
         }
       }
     }
@@ -223,13 +234,16 @@ CRp.drawNode = function( context, node, shiftToOriginWithBb, drawLabel = true, s
       if (usePaths) {
         context.clip( rs.pathCache );
       } else {
-        r.nodeShapes[ r.getNodeShape( node ) ].draw(
-          context,
-          pos.x,
-          pos.y,
-          nodeWidth,
-          nodeHeight, cornerRadius, rs );
-          context.clip();
+        nodeFcnCaller.draw( context, node, null, r, function(){
+          let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+          shape.draw(
+            context,
+            pos.x,
+            pos.y,
+            nodeWidth,
+            nodeHeight, cornerRadius, rs );
+        } );
+        context.clip();
       }
 
       r.drawStripe( context, node, stripeOpacity );
@@ -240,12 +254,15 @@ CRp.drawNode = function( context, node, shiftToOriginWithBb, drawLabel = true, s
       if( redrawShape ){
 
         if( !usePaths ){
-          r.nodeShapes[ r.getNodeShape( node ) ].draw(
+          nodeFcnCaller.draw( context, node, null, r, function(){
+            let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+            shape.draw(
               context,
               pos.x,
               pos.y,
               nodeWidth,
               nodeHeight, cornerRadius, rs );
+          } );
         }
       }
     }
@@ -531,9 +548,15 @@ CRp.drawNode = function( context, node, shiftToOriginWithBb, drawLabel = true, s
     drawOutline();
     setupShapeColor( ghostOpacity * bgOpacity );
     drawShape();
+    if( borderBeforeImages ){
+      setupBorderColor( ghostOpacity * borderOpacity );
+      drawBorder();
+    }
     drawImages( effGhostOpacity, true );
-    setupBorderColor( ghostOpacity * borderOpacity );
-    drawBorder();
+    if( !borderBeforeImages ){
+      setupBorderColor( ghostOpacity * borderOpacity );
+      drawBorder();
+    }
     drawPie( darkness !== 0 || borderWidth !== 0 );
     drawStripe( darkness !== 0 || borderWidth !== 0 );
     drawImages( effGhostOpacity, false );
@@ -554,9 +577,15 @@ CRp.drawNode = function( context, node, shiftToOriginWithBb, drawLabel = true, s
   drawOutline();
   setupShapeColor();
   drawShape();
+  if( borderBeforeImages ){
+    setupBorderColor();
+    drawBorder();
+  }
   drawImages(eleOpacity, true);
-  setupBorderColor();
-  drawBorder();
+  if( !borderBeforeImages ){
+    setupBorderColor();
+    drawBorder();
+  }
   drawPie( darkness !== 0 || borderWidth !== 0 );
   drawStripe( darkness !== 0 || borderWidth !== 0 );
   drawImages(eleOpacity, false);

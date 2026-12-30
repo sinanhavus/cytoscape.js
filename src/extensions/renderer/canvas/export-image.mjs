@@ -5,6 +5,18 @@ import Promise from '../../../promise.mjs';
 
 var CRp = {};
 
+// canvas2svg is an optional peer dependency, register it with `cytoscape.canvas2svg = C2S`
+// (or expose `C2S` globally, as the canvas2svg script does in browsers)
+CRp.getCanvas2Svg = function(){
+  let C2S = CRp.canvas2svg || ( typeof window !== 'undefined' ? window.C2S : undefined ); // eslint-disable-line no-undef
+
+  if( !C2S ){
+    throw new Error('SVG export requires canvas2svg: register it with `cytoscape.canvas2svg = require(\'canvas2svg\')` or expose it as the global `C2S`');
+  }
+
+  return C2S;
+};
+
 CRp.createBuffer = function( w, h ){
   var buffer = document.createElement( 'canvas' ); // eslint-disable-line no-undef
   buffer.width = w;
@@ -58,15 +70,24 @@ CRp.bufferCanvasImage = function( options ){
     height = Math.max( 1, height );
   }
 
-  var buffCanvas = document.createElement( 'canvas' ); // eslint-disable-line no-undef
+  var buffCanvas, buffCxt;
 
-  buffCanvas.width = width;
-  buffCanvas.height = height;
+  if( options.svg ){
+    var C2S = this.getCanvas2Svg();
 
-  buffCanvas.style.width = width + 'px';
-  buffCanvas.style.height = height + 'px';
+    buffCanvas = buffCxt = new C2S( width, height );
+    buffCxt.isSvgContext = true;
+  } else {
+    buffCanvas = document.createElement( 'canvas' ); // eslint-disable-line no-undef
 
-  var buffCxt = buffCanvas.getContext( '2d' );
+    buffCanvas.width = width;
+    buffCanvas.height = height;
+
+    buffCanvas.style.width = width + 'px';
+    buffCanvas.style.height = height + 'px';
+
+    buffCxt = buffCanvas.getContext( '2d' );
+  }
 
   // Rasterize the layers, but only if the export has nonzero size
   if( width > 0 && height > 0 ){
@@ -76,6 +97,15 @@ CRp.bufferCanvasImage = function( options ){
     buffCxt.globalCompositeOperation = 'source-over';
 
     var zsortedEles = this.getCachedZSortedEles();
+
+    if( options.svg && options.bg ){
+      buffCxt.fillStyle = options.bg;
+      buffCxt.fillRect( 0, 0, width, height );
+    }
+
+    if( options.svg ){
+      buffCxt.save();
+    }
 
     if( options.full ){ // draw the full bounds of the graph
       buffCxt.translate( -bb.x1 * scale, -bb.y1 * scale );
@@ -98,15 +128,19 @@ CRp.bufferCanvasImage = function( options ){
       this.drawElements( buffCxt, zsortedEles );
     }
 
-    // Inverse transforms can leave rounding errors that make the background edges translucent.
-    buffCxt.setTransform( 1, 0, 0, 1, 0, 0 );
+    if( options.svg ){
+      buffCxt.restore();
+    } else {
+      // Inverse transforms can leave rounding errors that make the background edges translucent.
+      buffCxt.setTransform( 1, 0, 0, 1, 0, 0 );
 
-    // need to fill bg at end like this in order to fill cleared transparent pixels in jpgs
-    if( options.bg ){
-      buffCxt.globalCompositeOperation = 'destination-over';
+      // need to fill bg at end like this in order to fill cleared transparent pixels in jpgs
+      if( options.bg ){
+        buffCxt.globalCompositeOperation = 'destination-over';
 
-      buffCxt.fillStyle = options.bg;
-      buffCxt.fillRect( 0, 0, width, height );
+        buffCxt.fillStyle = options.bg;
+        buffCxt.fillRect( 0, 0, width, height );
+      }
     }
   }
 
@@ -132,6 +166,10 @@ function b64UriToB64( b64uri ){
 }
 
 function output( options, canvas, mimeType ){
+  if( mimeType === 'image/svg' ){
+    return canvas.getSerializedSvg();
+  }
+
   let getB64Uri = () => canvas.toDataURL( mimeType, options.quality );
 
   switch( options.output ){
@@ -168,6 +206,10 @@ CRp.png = function( options ){
 
 CRp.jpg = function( options ){
   return output( options, this.bufferCanvasImage( options ), 'image/jpeg' );
+};
+
+CRp.svg = function( options ){
+  return output( options, this.bufferCanvasImage( options ), 'image/svg' );
 };
 
 export default CRp;

@@ -1,6 +1,8 @@
 import * as math from '../../../../math.mjs';
 import * as util from '../../../../util/index.mjs';
 import { getArrowScale } from '../../../../style/arrow-scale.mjs';
+import nodeFcnCaller from '../../../../node-fcn-caller.mjs';
+import sbgn from '../../../../sbgn.mjs';
 
 var BRp = {};
 
@@ -119,13 +121,17 @@ BRp.checkNodeHitAt = function( node, x, y, threshold ){
   var height = node.outerHeight() + 2 * threshold;
   var pos    = node.position();
 
+  // sbgn shapes may have multimers/infoboxes so their extent is more than the plain bbox
   if(
-    pos.x - width/2 <= x && x <= pos.x + width/2 &&
-    pos.y - height/2 <= y && y <= pos.y + height/2
+    sbgn.isNodeShapeTotallyOverriden( r, node ) ||
+    ( pos.x - width/2 <= x && x <= pos.x + width/2 &&
+    pos.y - height/2 <= y && y <= pos.y + height/2 )
   ){
     var cornerRadius = node.pstyle('corner-radius').value === 'auto' ? 'auto' : node.pstyle('corner-radius').pfValue;
-    var shape = r.nodeShapes[ r.getNodeShape( node ) ];
-    return shape.checkPoint( x, y, 0, width, height, pos.x, pos.y, cornerRadius, node._private.rscratch );
+    return nodeFcnCaller.checkPoint( x, y, node, threshold, r, function(){
+      let shape = r.nodeShapes[ r.getNodeShape( node ) ];
+      return shape.checkPoint( x, y, 0, width, height, pos.x, pos.y, cornerRadius, node._private.rscratch );
+    } );
   }
 
   return false;
